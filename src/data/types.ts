@@ -92,6 +92,9 @@ export interface TheoryGroup {
   title?: string;
   text: string;
   forms?: Inflection[];
+  formHeading?: string;
+  expressionTable?: boolean;
+  examples?: Pick<SentenceExample, 'sentence' | 'ru'>[];
 }
 
 interface BlockBase {
@@ -118,6 +121,13 @@ export interface Lesson {
   title: string;
   lead: string;
   intro?: string;
+  introTable?: {
+    title: string;
+    headings: [string, string, string];
+    rows: [string, string, string][];
+  };
+  afterIntroTable?: string;
+  formsLabel?: string;
   blocks: LessonBlock[];
 }
 

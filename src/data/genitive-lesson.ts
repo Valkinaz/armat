@@ -1,104 +1,12 @@
+import { createInflectionBlock } from './inflection-lesson.ts';
+import type { ExampleSource, FormSource } from './inflection-lesson.ts';
 import { createSentenceLesson } from './sentence-exercises.ts';
-import type { Inflection, SentenceExample, SentenceLessonSource } from './types.ts';
+import type { SentenceLessonSource } from './types.ts';
 
-type FormSource = [
-  initial: string,
-  genitive: string,
-  ru: string,
-  distractors: [string, string] | [string, string, string],
-  note?: string,
-  singular?: string,
-  practiceRu?: string,
-];
-
-type ExampleSource = [initial: string, pattern: string, ru: string];
-
-interface GroupSource {
-  id: string;
-  title?: string;
-  text: string;
-  note: string;
-  forms: FormSource[];
-  extraForms?: FormSource[];
-  phrases?: ExampleSource[];
-  sentences?: ExampleSource[];
-}
-
-type BlockSource = SentenceLessonSource['blocks'][number];
-
-function parseForm([initial, genitive, ru, distractors, note, singular, practiceRu]: FormSource): Inflection & {
-  distractors: string[];
-  note?: string;
-} {
-  return { initial, answers: genitive.split(' / '), ru, distractors, note, singular, practiceRu };
-}
-
-function block(
-  heading: Pick<BlockSource, 'id' | 'title' | 'rule'>,
-  groups: GroupSource[],
-): BlockSource {
-  const formsByGroup = groups.map(({ forms, extraForms }) => ({
-    table: forms.map(parseForm),
-    extra: (extraForms ?? []).map(parseForm),
-  }));
-
-  return {
-    ...heading,
-    detail: groups.map(({ title, text }, index) => ({
-      title, text, forms: formsByGroup[index].table,
-    })),
-    examples: groups.flatMap((group, index) => {
-      const { table, extra } = formsByGroup[index];
-      const forms = [...table, ...extra];
-
-      function example(
-        id: string,
-        initial: string,
-        pattern: string,
-        ru: string,
-        complete: boolean,
-      ): SentenceExample {
-        const entry = forms.find((form) => form.initial === initial);
-        if (!entry) throw new Error(`Не найдена начальная форма ${initial} в группе ${group.id}`);
-        const atSentenceStart = complete && pattern.startsWith('___');
-        const displayed = (form: string) =>
-          atSentenceStart ? form[0].toUpperCase() + form.slice(1) : form;
-        const answers = entry.answers.map(displayed);
-        const options = [...answers, ...entry.distractors.map(displayed)];
-        return {
-          id: `genitive-${heading.id}-${group.id}-${id}`,
-          form: answers[0],
-          sentence: pattern.replace('___', answers[0]),
-          ru,
-          note: `${initial} → ${entry.answers.join(' / ')}. ${entry.note ?? group.note}`,
-          choiceOnly: !complete,
-          practiceGroup: group.id,
-          choice: {
-            wordIndex: pattern.split(' ').indexOf('___'),
-            answers,
-            options,
-            instruction: answers.length > 1
-              ? 'Выбери любую подходящую форму родительного падежа'
-              : 'Выбери форму родительного падежа',
-            cue: initial,
-          },
-        };
-      }
-
-      return [
-        ...table.map(({ initial, ru, practiceRu }, position) =>
-          example(`form-${position + 1}`, initial, '___', practiceRu ?? ru, false),
-        ),
-        ...(group.phrases ?? []).map(([initial, pattern, ru], position) =>
-          example(`phrase-${position + 1}`, initial, pattern, ru, false),
-        ),
-        ...(group.sentences ?? []).map(([initial, pattern, ru], position) =>
-          example(`sentence-${position + 1}`, initial, pattern, ru, true),
-        ),
-      ];
-    }),
-  };
-}
+const block = createInflectionBlock('genitive', [
+  'Выбери форму родительного падежа',
+  'Выбери любую подходящую форму родительного падежа',
+]);
 
 const aram: FormSource = ['Արամ', 'Արամի', 'Арам', ['Արամ', 'Արամից', 'Արամով']];
 const phone: FormSource = ['հեռախոս', 'հեռախոսի', 'телефон', ['հեռախոս', 'հեռախոսը', 'հեռախոսով']];
@@ -116,6 +24,7 @@ function translatedPhrase([, pattern, ru]: ExampleSource, form: string) {
 const source: SentenceLessonSource = {
   id: 'genitive-case',
   title: 'Родительный падеж',
+  formsLabel: 'Формы родительного падежа',
   lead: 'Учимся говорить, кому принадлежит предмет или с чем он связан: «телефон Арама», «цвет волос», «улицы города».',
   intro: [
     'Родительный падеж (սեռական հոլով) помогает показать принадлежность одного предмета другому человеку или предмету.',

@@ -81,6 +81,15 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
       hasText(lesson.title) && hasText(lesson.lead) && lesson.blocks?.length > 0,
       `Нет описания или блоков в уроке ${lesson.id}.`,
     );
+    if (lesson.introTable !== undefined) {
+      const { title, headings, rows } = lesson.introTable;
+      check(
+        hasText(title) && Array.isArray(headings) && headings.length === 3 && headings.every(hasText) &&
+          Array.isArray(rows) && rows.length > 0 &&
+          rows.every((row) => Array.isArray(row) && row.length === headings.length && row.every(hasText)),
+        `Некорректная таблица во вступлении к уроку ${lesson.id}.`,
+      );
+    }
     const blockIds = new Set(),
       exampleIds = new Set(),
       exerciseIds = new Set();
@@ -100,6 +109,13 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
             (Array.isArray(block.detail) && block.detail.length > 0 &&
               block.detail.every((group) => group && hasText(group.text) &&
                 (group.title === undefined || hasText(group.title)) &&
+                (group.formHeading === undefined || hasText(group.formHeading)) &&
+                (group.expressionTable === undefined ||
+                  (group.expressionTable === true && hasText(group.formHeading) &&
+                    Array.isArray(group.forms) && group.forms.every((form) => !form?.singular))) &&
+                (group.examples === undefined ||
+                  (Array.isArray(group.examples) && group.examples.length > 0 &&
+                    group.examples.every((item) => hasText(item?.sentence) && hasText(item?.ru)))) &&
                 (group.forms === undefined || (Array.isArray(group.forms) && group.forms.length > 0 &&
                   group.forms.every(validInflection)))))) &&
           block.examples?.length > 0,
@@ -149,12 +165,17 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
               entry && example.choiceOnly && (entry.practiceRu ?? entry.ru) === example.ru,
               `Начальная форма или перевод в ${example.id} расходятся с таблицей.`,
             );
-          if (entry && validInflection(entry) && Array.isArray(example.choice.answers))
+          if (entry && validInflection(entry) && Array.isArray(example.choice.answers)) {
+            const listed = entry.answers.map((form) => form.toLowerCase());
+            const accepted = example.choice.answers.map((form) => form.toLowerCase());
+            const options = example.choice.options.map((form) => form.toLowerCase());
             check(
-              JSON.stringify(entry.answers.map((form) => form.toLowerCase())) ===
-                JSON.stringify(example.choice.answers.map((form) => form.toLowerCase())),
+              accepted.every((form) => listed.includes(form)) &&
+                (example.sentence !== example.form || listed.every((form) => accepted.includes(form))) &&
+                listed.every((form) => accepted.includes(form) || !options.includes(form)),
               `Ответы в ${example.id} расходятся с таблицей.`,
             );
+          }
         }
         const words = (example.sentence || '').split(' '),
           index = example.choice?.wordIndex ?? example.verbIndex ?? words.length - 1;

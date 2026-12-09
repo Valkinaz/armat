@@ -4,15 +4,15 @@ import { grammarLessons } from '../src/data/grammar-lessons.ts';
 import alphabet from '../src/data/alphabet.json' with { type: 'json' };
 
 const lessonPath = '/grammar/present-auxiliary';
-const exercises = grammarLessons.flatMap((lesson) =>
-  lesson.blocks.flatMap((block) => block.exercises ?? []),
-);
 const plurals = grammarLessons.flatMap((lesson) =>
   lesson.blocks.flatMap((block) => (block.exercises ? [] : block.examples)),
 );
 
 async function grammarQuestion(page: Page) {
   await expect(page.getByRole('region', { name: 'Практика грамматики' })).toBeVisible();
+  const [, , lessonId] = new URL(page.url()).pathname.split('/');
+  const exercises = grammarLessons.find((lesson) => lesson.id === lessonId)
+    ?.blocks.flatMap((block) => block.exercises ?? []) ?? [];
   if (await page.getByRole('group', { name: 'Слова для сборки' }).isVisible()) {
     const ru = await page.locator('.grammar-translation').innerText();
     const colloquial = await page.locator('.question-card > .colloquial').isVisible();
@@ -437,6 +437,100 @@ test('родительный падеж: смешанная тренировка
     await nextGrammar(page);
   }
   await expect(page.getByText('Правильных ответов: 22 из 24.')).toBeVisible();
+  await page.getByRole('button', { name: 'Повторить ошибки' }).click();
+  for (let index = 0; index < 2; index++) {
+    const question = await answerGrammar(page);
+    expect(question.key).toBe(missed.get(question.kind));
+    missed.delete(question.kind);
+    await nextGrammar(page);
+  }
+  await expect(page.getByText('Правильных ответов: 2 из 2.')).toBeVisible();
+});
+
+test('дательный падеж следует за родительным и открывается по ссылкам на блоки', async ({ page }) => {
+  await page.goto('/grammar');
+  const tiles = page.locator('.lesson-tile');
+  await expect(tiles.nth(4)).toContainText('Родительный падеж');
+  await expect(tiles.nth(5)).toContainText('Дательный падеж');
+  await tiles.nth(5).click();
+  await expect(page).toHaveURL('/grammar/dative-case');
+
+  const compare = page.getByRole('table', { name: 'Родительный и дательный падежи' });
+  await expect(compare.getByRole('columnheader')).toHaveText(['Начальная форма', 'Родительный', 'Дательный']);
+  await expect(compare.getByRole('row')).toHaveCount(6);
+  await expect(compare.getByRole('cell', { name: 'ընկերոջը', exact: true })).toBeVisible();
+  const endings = page.getByRole('region', { name: 'Основное правило', exact: true })
+    .getByRole('table', { name: 'Формы дательного падежа' });
+  await expect(endings.nth(1).getByRole('columnheader')).toHaveText([
+    'Единственное число', 'Множественное число', 'Дательный падеж',
+  ]);
+  await expect(endings.nth(1).getByRole('cell', { name: 'մայրերին', exact: true })).toBeVisible();
+
+  const time = page.getByRole('region', { name: 'Обозначение времени' });
+  await expect(time.getByRole('table', { name: 'Время суток и часы' })).toContainText('առավոտյան / առավոտը');
+  await expect(time.getByRole('table', { name: 'Дни недели' })).toContainText('շաբաթ օրը');
+  const dialogue = time.locator('.theory-group').filter({ has: page.getByRole('heading', { name: 'Вопросы и ответы' }) });
+  await expect(dialogue.locator('.example-pair')).toHaveText([
+    'Ե՞րբ է քո ծննդյան օրը։',
+    'Իմ ծննդյան օրը դեկտեմբերին է։',
+    'Ե՞րբ է Աննայի ծննդյան օրը։',
+    'Աննայի ծննդյան օրը մայիսին է։',
+  ]);
+  const seasons = page.locator('.theory-group').filter({ has: page.getByRole('heading', { name: 'Времена года' }) });
+  await expect(seasons.locator('.example-pair')).toHaveText([
+    'Ձմռանը ցուրտ է։', 'Ամռանը շոգ է։',
+  ]);
+
+  const headings = page.locator('.block h3');
+  const blockIds = ['time-expressions', 'basic', 'stem-changes', 'ending-an', 'ending-oj', 'people', 'time', 'exceptions', 'utyun'];
+  await expect(headings).toHaveText([
+    'Обозначение времени', 'Основное правило', 'Изменение основы', 'Дательный падеж на -անը',
+    'Дательный падеж на -ոջը', 'Особые формы у людей', 'Слова времени на -վան',
+    'Другие исключения', 'Существительные на -ություն',
+  ]);
+  for (const [index, id] of blockIds.entries()) {
+    const heading = headings.nth(index);
+    const href = '/grammar/dative-case/blocks/' + id;
+    await expect(heading.getByRole('link')).toHaveAttribute('href', href);
+    await page.goto(href);
+    await expect(heading).toBeFocused();
+  }
+});
+
+test('дательный падеж принимает альтернативу в тренировке блока времени', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.45; });
+  const path = '/grammar/dative-case/blocks/time-expressions';
+  await page.goto(path);
+  const time = page.getByRole('region', { name: 'Обозначение времени' });
+  await time.getByRole('button', { name: 'Выбрать форму' }).click();
+  await expect(page.locator('.grammar-translation')).toHaveText('утром');
+  await expect(page.getByText('Выбери любое подходящее выражение времени')).toBeVisible();
+  const options = page.locator('.options');
+  await options.getByRole('button', { name: 'առավոտը', exact: true }).click();
+  await expect(page.locator('.feedback')).toHaveText('Верно!');
+  await expect(options.locator('.correct')).toHaveCount(2);
+  for (const correct of ['առավոտը', 'առավոտյան']) {
+    await expect(options.getByRole('button', { name: correct, exact: true })).toHaveClass(/correct/);
+  }
+  await page.getByRole('link', { name: '← К уроку' }).click();
+  await expect(page).toHaveURL(path);
+  await time.getByRole('button', { name: 'Собрать предложение' }).click();
+  expect((await answerGrammar(page)).kind).toBe('build');
+});
+
+test('дательный падеж повторяет ошибки смешанной тренировки в обоих форматах', async ({ page }) => {
+  await page.goto('/grammar/dative-case');
+  await page.getByRole('button', { name: 'Смешанная тренировка · 27 вопросов' }).click();
+  const missed = new Map<string, string>();
+  for (let index = 0; index < 27; index++) {
+    const question = await grammarQuestion(page);
+    const wrong = !missed.has(question.kind);
+    if (wrong) missed.set(question.kind, question.key);
+    await answerGrammar(page, wrong);
+    await nextGrammar(page);
+  }
+  await expect(page.getByText('Правильных ответов: 25 из 27.')).toBeVisible();
+  expect([...missed.keys()].sort()).toEqual(['build', 'choice']);
   await page.getByRole('button', { name: 'Повторить ошибки' }).click();
   for (let index = 0; index < 2; index++) {
     const question = await answerGrammar(page);
