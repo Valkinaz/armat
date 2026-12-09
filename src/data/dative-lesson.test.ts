@@ -35,8 +35,10 @@ describe('дательный падеж', () => {
   });
 
   it('учитывает контекст и сохраняет полное предложение для сборки', () => {
-    const choice = choices.find((item) => item.prompt === 'Դա մայիս ___ էր։')!;
+    const choice = choices.find((item) => item.prompt === 'Մենք հանդիպեցինք մայիս ___։')!;
+    expect(choice.sentence).toBe('Մենք հանդիպեցինք մայիս ամսին։');
     expect(choice.answers).toEqual(['ամսին']);
+    expect(choice.options).toEqual(['ամսին', 'ամսի', 'ամսվա', 'ամսից']);
     expect(choice.options).not.toContain('ամսվան');
     expect(evaluateAnswer(prepareGrammarQuestion(choice), 'ամսվան').good).toBe(false);
 
@@ -53,6 +55,45 @@ describe('дательный падеж', () => {
     )!;
     expect(build.sentence).toBe('Նա աշխատում է առավոտյան։');
     expect(evaluateAnswer(prepareGrammarQuestion(build), alternate).good).toBe(false);
+  });
+
+  it.each([
+    ['Երեխաները ծաղիկներ են տալիս իրենց ___։', 'Երեխաները ծաղիկներ են տալիս իրենց մայրերին։', 'մայրերին', 'մայրերի'],
+    ['Մենք ձգտում ենք մեր ___։', 'Մենք ձգտում ենք մեր երջանկությանը։', 'երջանկությանը', 'երջանկության'],
+  ])('проверяет определённую форму в контексте «%s»', (prompt, sentence, correct, incorrect) => {
+    const choice = choices.find((item) => item.prompt === prompt)!;
+    expect(choice.answers).toEqual([correct]);
+    expect(choice.options).toContain(incorrect);
+    const question = prepareGrammarQuestion(choice);
+    expect(evaluateAnswer(question, correct)).toMatchObject({ good: true, sentence });
+    expect(evaluateAnswer(question, incorrect).good).toBe(false);
+    const build = blocks.flatMap((block) => block.exercises ?? [])
+      .find((item) => item.exampleId === choice.exampleId && item.type === 'build');
+    expect(build).toMatchObject({ sentence, ru: choice.ru, words: sentence.split(' ') });
+  });
+
+  it.each([
+    ['Իմ ծննդյան օրը դեկտեմբերին է։', ['դեկտեմբերին', 'հունվարին', 'նոյեմբերին', 'մայիսին'], 'в декабре', 'դեկտեմբերը'],
+    ['Աննայի ծննդյան օրը մայիսին է։', ['մայիսին', 'հունվարին', 'նոյեմբերին', 'դեկտեմբերին'], 'в мае', 'մայիսը'],
+    ['Ձմռանը ցուրտ է։', ['Ձմռանը', 'Գարնանը', 'Ամռանը', 'Աշնանը'], 'зима', 'ձմեռը'],
+    ['Ամռանը շոգ է։', ['Ամռանը', 'Գարնանը', 'Աշնանը', 'Ձմռանը'], 'лето', 'ամառը'],
+  ])('меняет варианты только в контексте «%s»', (sentence, options, ru, standaloneDistractor) => {
+    expect(choices.find((item) => item.sentence === sentence)).toMatchObject({
+      answers: [options[0]], options,
+    });
+    expect(choices.find((item) => item.prompt === '___' && item.ru === ru)?.options)
+      .toContain(standaloneDistractor);
+  });
+
+  it('сохраняет готовое выражение для субботы и отдельное склонение слова օր', () => {
+    for (const prompt of ['շաբաթ ___', 'Մենք շաբաթ ___ հանդիպում ենք։']) {
+      expect(choices.find((item) => item.prompt === prompt)).toMatchObject({
+        answers: ['օրը'], options: ['օրը', 'օրից', 'օրի', 'օրվան'],
+      });
+    }
+    expect(choices.find((item) => item.prompt === '___' && item.cue === 'օր')).toMatchObject({
+      answers: ['օրվան'], options: ['օրվան', 'օր', 'օրը', 'օրվա'],
+    });
   });
 
   it('показывает четыре разных варианта в каждом задании на выбор', () => {
