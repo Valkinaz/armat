@@ -281,3 +281,63 @@ describe('расширенные тематические наборы', () => {
     ]);
   });
 });
+
+describe('набор «Овощи»', () => {
+  it('показывает все слова в порядке конспекта и использует общую запись фасоли', () => {
+    const entries = selectedVocabularyEntries(['vegetables']);
+    expect(vocabularySets.find((set) => set.id === 'vegetables')).toMatchObject({ title: 'Овощи' });
+    expect(entries.map(({ hy, meanings }) => [hy, ...meanings])).toEqual([
+      ['կարտոֆիլ', 'картофель'],
+      ['սոխ', 'лук'],
+      ['սխտոր', 'чеснок'],
+      ['լոլիկ', 'помидор'],
+      ['պոմիդոր', 'помидор'],
+      ['վարունգ', 'огурец'],
+      ['գազար', 'морковь'],
+      ['բազուկ', 'свёкла'],
+      ['կաղամբ', 'капуста'],
+      ['ծաղկակաղամբ', 'цветная капуста'],
+      ['պղպեղ', 'перец'],
+      ['բիբար', 'перец'],
+      ['սմբուկ', 'баклажан'],
+      ['բադրջան', 'баклажан'],
+      ['դդում', 'тыква'],
+      ['սունկ', 'гриб'],
+      ['լոբի', 'фасоль'],
+      ['կանաչ լոբի', 'стручковая фасоль'],
+      ['համեմ', 'кинза'],
+      ['ռեհան', 'базилик'],
+      ['սամիթ', 'укроп'],
+    ]);
+    expect(entries.filter((entry) => entry.colloquial).map((entry) => entry.hy)).toEqual([
+      'պոմիդոր', 'բիբար', 'բադրջան',
+    ]);
+    const bean = vocabularyEntries.find((entry) => entry.id === 'bean')!;
+    expect(entries.find((entry) => entry.hy === 'լոբի')).toBe(bean);
+    expect(selectedVocabularyEntries(['food']).find((entry) => entry.hy === 'լոբի')).toBe(bean);
+    const combined = vocabularyQuestions(settings('hy-ru', ['food', 'vegetables']), random);
+    expect(combined.filter((question) => question.prompt === 'լոբի')).toHaveLength(1);
+    expect(new Set(vocabularyEntries.map((entry) => entry.id)).size).toBe(vocabularyEntries.length);
+    expect(new Set(vocabularyEntries.map((entry) => entry.hy)).size).toBe(vocabularyEntries.length);
+  });
+
+  it('принимает обе формы в обратном переводе и считает вопросы для каждого направления', () => {
+    const forward = settings('hy-ru', ['vegetables']);
+    const reverse = settings('ru-hy', ['vegetables']);
+    expect(vocabularyQuestionCount(forward)).toBe(21);
+    expect(vocabularyQuestionCount(reverse)).toBe(18);
+    expect(vocabularyQuestions(forward, random)).toHaveLength(21);
+    const questions = vocabularyQuestions(reverse, random);
+    expect(questions).toHaveLength(18);
+    for (const [meaning, standard, colloquial] of [
+      ['помидор', 'լոլիկ', 'պոմիդոր'],
+      ['перец', 'պղպեղ', 'բիբար'],
+      ['баклажан', 'սմբուկ', 'բադրջան'],
+    ]) {
+      const question = questions.find((item) => item.prompt === meaning)!;
+      expect(question.answers).toEqual([standard, colloquial]);
+      expect(evaluateAnswer(question, standard).good).toBe(true);
+      expect(evaluateAnswer(question, colloquial).good).toBe(true);
+    }
+  });
+});

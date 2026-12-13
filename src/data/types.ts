@@ -118,6 +118,10 @@ export interface Lesson {
   title: string;
   lead: string;
   intro?: string;
+  inflectionLabels?: {
+    heading: string;
+    ariaLabel: string;
+  };
   blocks: LessonBlock[];
 }
 

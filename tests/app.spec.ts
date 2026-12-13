@@ -447,6 +447,37 @@ test('родительный падеж: смешанная тренировка
   await expect(page.getByText('Правильных ответов: 2 из 2.')).toBeVisible();
 });
 
+test('дательный падеж: ссылка на блок, таблица месяцев и запуск практики', async ({ page }) => {
+  await page.goto('/grammar');
+  const tile = page.locator('.lesson-tile').nth(5);
+  await expect(tile).toContainText('Урок 6');
+  await expect(tile).toContainText('Дательный падеж');
+  await expect(tile).toHaveAttribute('href', '/grammar/dative-case');
+  await tile.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Дательный падеж' })).toBeVisible();
+  await expect(page.locator('.block')).toHaveCount(9);
+
+  const blockPath = '/grammar/dative-case/blocks/time-expressions';
+  const block = page.getByRole('region', { name: 'Ответ на вопрос «Когда?»' });
+  const heading = block.getByRole('heading', { level: 3 });
+  const link = heading.getByRole('link');
+  await expect(link).toHaveAttribute('href', blockPath);
+  await page.goto(blockPath);
+  await expect(heading).toBeFocused();
+
+  const months = block.getByRole('table', { name: 'Формы дательного падежа' });
+  await expect(months.getByRole('columnheader', { name: 'Дательный падеж' })).toBeVisible();
+  await expect(months.locator('tbody td:last-child')).toHaveText(['հունվարին', 'մայիսին', 'նոյեմբերին']);
+  for (const [mode, kind] of [['Выбрать форму', 'choice'], ['Собрать предложение', 'build']]) {
+    await block.getByRole('button', { name: mode, exact: true }).click();
+    expect((await answerGrammar(page)).kind).toBe(kind);
+    await page.getByRole('link', { name: '← К уроку' }).click();
+    await expect(page).toHaveURL(blockPath);
+  }
+  await page.getByRole('button', { name: 'Смешанная тренировка · 27 вопросов' }).click();
+  await expect(page.getByRole('region', { name: 'Практика грамматики' })).toBeVisible();
+});
+
 
 for (const mode of ['Выбрать форму', 'Собрать предложение']) {
   test(`притяжательные артикли во множественном числе: ${mode}`, async ({ page }) => {
