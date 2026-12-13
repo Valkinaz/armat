@@ -32,7 +32,13 @@ export function selectedVocabularyEntries(
 }
 
 function normalizeVocabularyText(text: string): string {
-  return text.normalize('NFKC').trim().toLowerCase().replaceAll('ё', 'е');
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replaceAll('ё', 'е')
+    .replaceAll('եւ', 'եվ')
+    .replaceAll('՞', '')
+    .trim();
 }
 
 export function findVocabularyEntries(query: string): VocabularyEntry[] {
