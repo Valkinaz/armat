@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { useAppState } from '../app/AppState.tsx';
 import { MaterialView } from '../app/MaterialView.tsx';
 import { useStartPractice } from '../app/useStartPractice.ts';
@@ -5,6 +6,7 @@ import { vocabularySets } from '../data/vocabulary.ts';
 import type { VocabularyDirection } from '../data/types.ts';
 import { TeacherAcknowledgment } from '../shared/TeacherAcknowledgment.tsx';
 import {
+  findVocabularyEntries,
   selectedVocabularyEntries,
   vocabularyDirectionLabels,
   vocabularyQuestionCount,
@@ -15,14 +17,45 @@ import { VocabularyList } from './VocabularyList.tsx';
 export function VocabularyPage() {
   const { vocabularySettings: settings, setVocabularySettings: setSettings } = useAppState();
   const startPractice = useStartPractice();
+  const [query, setQuery] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const isSearching = query.trim().length > 0;
+  const matches = findVocabularyEntries(query);
   const allSelected = settings.setIds.length === vocabularySets.length;
   const count = vocabularyQuestionCount(settings);
   return (
     <MaterialView title="Слова и выражения">
-      <section>
-        <h1 tabIndex={-1} data-material-heading>
-          Выбери наборы<br />для тренировки
-        </h1>
+      <h1 tabIndex={-1} data-material-heading>Слова и выражения</h1>
+      <div className="vocabulary-search" role="search" aria-label="Поиск слов">
+        <label htmlFor="vocabulary-query">Найти слово или выражение</label>
+        <div className="vocabulary-search-controls">
+          <input
+            ref={searchInput}
+            type="search"
+            id="vocabulary-query"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {query.length > 0 && (
+            <button
+              className="secondary"
+              type="button"
+              onClick={() => {
+                setQuery('');
+                searchInput.current?.focus();
+              }}
+            >
+              Очистить
+            </button>
+          )}
+        </div>
+        <p className="vocabulary-search-status" role="status">
+          {isSearching && (matches.length ? `Совпадений — ${matches.length}` : 'Ничего не найдено')}
+        </p>
+        {matches.length > 0 && <VocabularyList entries={matches} />}
+      </div>
+      <section hidden={isSearching}>
         <p className="intro">
           Повтори одну тему или смешай несколько. Раскрой набор, чтобы посмотреть слова перед тренировкой.
         </p>

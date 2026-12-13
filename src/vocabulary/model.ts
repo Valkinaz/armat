@@ -31,6 +31,24 @@ export function selectedVocabularyEntries(
   return entries.filter((entry) => ids.has(entry.id));
 }
 
+function normalizeVocabularyText(text: string): string {
+  return text.normalize('NFKC').trim().toLowerCase().replaceAll('ё', 'е');
+}
+
+export function findVocabularyEntries(query: string): VocabularyEntry[] {
+  const term = normalizeVocabularyText(query);
+  if (!term) return [];
+
+  const exact: VocabularyEntry[] = [];
+  const partial: VocabularyEntry[] = [];
+  for (const entry of vocabularyEntries) {
+    const forms = [entry.hy, ...entry.meanings].map(normalizeVocabularyText);
+    if (forms.includes(term)) exact.push(entry);
+    else if (forms.some((form) => form.includes(term))) partial.push(entry);
+  }
+  return [...exact, ...partial];
+}
+
 function vocabularyItems(
   entries: readonly VocabularyEntry[],
   direction: VocabularyDirection,
