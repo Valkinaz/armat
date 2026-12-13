@@ -2,12 +2,37 @@ import { describe, expect, it } from 'vitest';
 import { vocabularyEntries, vocabularySets } from '../data/vocabulary.ts';
 import type { VocabularyDirection, VocabularyEntry, VocabularySet, VocabularySettings } from '../data/types.ts';
 import { acceptedAnswers, createSession, evaluateAnswer, retryQuestions, sessionReducer } from '../training/model.ts';
-import { selectedVocabularyEntries, vocabularyQuestionCount, vocabularyQuestions } from './model.ts';
+import { findVocabularyEntries, selectedVocabularyEntries, vocabularyQuestionCount, vocabularyQuestions } from './model.ts';
 
 const random = () => 0.3;
 function settings(direction: VocabularyDirection, setIds = vocabularySets.map((set) => set.id)): VocabularySettings {
   return { setIds, direction, size: 'all' };
 }
+
+describe('поиск слов', () => {
+  it.each([
+    ['Բարև', 'Բարև'],
+    ['բարև', 'Բարև'],
+    ['ԲԱՐԵՎ', 'Բարև'],
+    ['ԲԱՐԵՒ', 'Բարև'],
+    ['բարեվ', 'Բարև'],
+    ['սև', 'սև'],
+    ['ՍԵՎ', 'սև'],
+    ['ով', 'ո՞վ'],
+    ['ո՞վ', 'ո՞վ'],
+    ['ինչ', 'ի՞նչ'],
+    ['որտեղ', 'որտե՞ղ'],
+    ['րտեղ', 'որտե՞ղ'],
+    ['ինչպես', 'ինչպե՞ս'],
+    ['ուր', 'ո՞ւր'],
+  ])('показывает словарную форму первой по запросу %s', (query, expected) => {
+    expect(findVocabularyEntries(query)[0]?.hy).toBe(expected);
+  });
+
+  it('возвращает пустую выдачу для вопросительных знаков с пробелом', () => {
+    expect(findVocabularyEntries('՞ ՞')).toEqual([]);
+  });
+});
 
 describe('словарные вопросы', () => {
   for (const direction of ['hy-ru', 'ru-hy'] as const) {
