@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { grammarLessons } from '../data/grammar-lessons.ts';
-import type { Inflection, PluralExample, SentenceExample, LessonBlock } from '../data/types.ts';
+import type { Inflection, Lesson, LessonBlock, PluralExample, SentenceExample } from '../data/types.ts';
 import { MaterialView, NotFound } from '../app/MaterialView.tsx';
 import { useStartPractice } from '../app/useStartPractice.ts';
 import { blockItems, grammarQuestions, mixedBlockItems, shuffled } from '../training/model.ts';
@@ -60,16 +60,22 @@ function Example({ item }: { item: PluralExample | SentenceExample }) {
   );
 }
 
-function InflectionTable({ forms }: { forms: Inflection[] }) {
+function InflectionTable({
+  forms,
+  labels = { heading: 'Родительный падеж', ariaLabel: 'Формы родительного падежа' },
+}: {
+  forms: Inflection[];
+  labels?: Lesson['inflectionLabels'];
+}) {
   const hasPlural = forms.some((form) => form.singular);
   return (
     <div className="forms-wrap">
-      <table className="forms-table" aria-label="Формы родительного падежа">
+      <table className="forms-table" aria-label={labels.ariaLabel}>
         <thead>
           <tr>
             <th scope="col">{hasPlural ? 'Единственное число' : 'Начальная форма'}</th>
             {hasPlural && <th scope="col">Множественное число</th>}
-            <th scope="col">Родительный падеж</th>
+            <th scope="col">{labels.heading}</th>
           </tr>
         </thead>
         <tbody>
@@ -94,11 +100,13 @@ function LessonBlockView({
   index,
   count,
   lessonId,
+  inflectionLabels,
 }: {
   block: LessonBlock;
   index: number;
   count: number;
   lessonId: string;
+  inflectionLabels?: Lesson['inflectionLabels'];
 }) {
   const startPractice = useStartPractice();
   const modes = block.exercises ? (['choice', 'build'] as const) : (['choice'] as const);
@@ -142,7 +150,7 @@ function LessonBlockView({
             <div className="theory-group" key={groupIndex}>
               {group.title && <h4>{group.title}</h4>}
               <Explanation text={group.text} className="block-detail" />
-              {group.forms && <InflectionTable forms={group.forms} />}
+              {group.forms && <InflectionTable forms={group.forms} labels={inflectionLabels} />}
             </div>
           ))}
         </div>
@@ -220,6 +228,7 @@ export function LessonPage() {
             <LessonBlockView
               key={item.id}
               lessonId={lesson.id}
+              inflectionLabels={lesson.inflectionLabels}
               block={item}
               index={index}
               count={lesson.blocks.length}

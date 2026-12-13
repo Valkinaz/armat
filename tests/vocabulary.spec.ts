@@ -18,6 +18,7 @@ const addedSets = [
   ['demonstratives-and-questions', 'Указательные и вопросительные слова', 16],
   ['family', 'Семья: близкие родственники', 20],
   ['extended-family', 'Семья: другие родственники', 20],
+  ['vegetables', 'Овощи', 21],
 ] as const;
 
 async function startWords(page: Page, title: string, direction: VocabularyDirection) {
@@ -103,7 +104,7 @@ for (const direction of ['hy-ru', 'ru-hy'] as const) {
 
 test('новые темы доступны в списке и раскрывают свой материал', async ({ page }) => {
   await page.goto('/words');
-  await expect(page.locator('.vocabulary-select')).toHaveCount(24);
+  await expect(page.locator('.vocabulary-select')).toHaveCount(vocabularySets.length);
   for (const [title, count] of [
     ['Продукты и еда', 32], ['Части тела', 27], ['Фрукты', 19],
     ['Ягоды, орехи и сухофрукты', 15], ['Времена года и погода', 12], ['Время и календарь', 15],
