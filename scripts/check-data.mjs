@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { grammarLessons as lessons } from '../src/data/grammar-lessons.ts';
 import { vocabularyEntries, vocabularySets } from '../src/data/vocabulary.ts';
+import { blockItems, mixedBlockItems } from '../src/training/model.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
@@ -36,6 +37,14 @@ const validInflection = (form) =>
   (form.practiceRu === undefined || hasText(form.practiceRu)) &&
   Array.isArray(form.answers) && form.answers.length > 0 &&
   form.answers.every(hasText) && new Set(form.answers).size === form.answers.length;
+const validTheoryTable = ({ label, headings, rows, armenianColumns }) =>
+  hasText(label) && headings.length > 0 && headings.every(hasText) &&
+  rows.length > 0 && rows.every((row) => row.length === headings.length && row.every(hasText)) &&
+  armenianColumns.every((column) => Number.isInteger(column) && column >= 0 && column < headings.length);
+const validTheoryExample = ({ parts, ru }) =>
+  parts.length > 0 && hasText(parts.map((part) => typeof part === 'string' ? part : part.text).join('')) &&
+  (ru === undefined || hasText(ru));
+const targetKinds = ['participle', 'auxiliary', 'genitive'];
 const check = (condition, message) => {
   if (!condition) errors.push(message);
 };
@@ -93,13 +102,28 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
         `Некорректный или повторный id блока в ${lesson.id}.`,
       );
       blockIds.add(block.id);
+      if (block.practice) {
+        const random = () => 0.5;
+        for (const mode of ['choice', 'build', 'mixed']) {
+          try {
+            if (mode === 'mixed') mixedBlockItems(block, random);
+            else blockItems(block, mode, random);
+          } catch (error) {
+            errors.push(`Урок ${lesson.id}, блок ${block.id}, режим ${mode}: ${error.message}`);
+          }
+        }
+      }
       check(
         hasText(block.title) &&
-          hasText(block.rule) &&
+          (hasText(block.rule) || (block.rule === undefined && Array.isArray(block.detail))) &&
           (hasText(block.detail) ||
             (Array.isArray(block.detail) && block.detail.length > 0 &&
-              block.detail.every((group) => group && hasText(group.text) &&
+              block.detail.every((group) => group &&
+                (hasText(group.text) || group.table || group.examples) &&
+                (group.text === undefined || hasText(group.text)) &&
                 (group.title === undefined || hasText(group.title)) &&
+                (group.table === undefined || validTheoryTable(group.table)) &&
+                (group.examples === undefined || (group.examples.length > 0 && group.examples.every(validTheoryExample))) &&
                 (group.forms === undefined || (Array.isArray(group.forms) && group.forms.length > 0 &&
                   group.forms.every(validInflection)))))) &&
           block.examples?.length > 0,
@@ -126,7 +150,7 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
         );
         exampleIds.add(example.id);
         check(
-          hasText(example.sentence) && hasText(example.form),
+          hasText(example.sentence) && (example.choiceTargets || hasText(example.form)),
           `Нет предложения или формы в ${example.id}.`,
         );
         check(
@@ -141,6 +165,28 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
           example.practiceGroup === undefined || hasText(example.practiceGroup),
           `Некорректная группа практики в ${example.id}.`,
         );
+        if (example.choiceTargets) {
+          const targets = example.choiceTargets;
+          check(
+            targets.length > 0 && new Set(targets.map((target) => target.kind)).size === targets.length,
+            `Нет целей выбора или их виды повторяются в ${example.id}.`,
+          );
+          const items = block.exercises.filter((item) => item.exampleId === example.id);
+          check(
+            items.filter((item) => item.type === 'build').length === 1 &&
+              items.filter((item) => item.type === 'choice').length === targets.length,
+            `Число заданий не совпадает с числом целей и одной сборкой в ${example.id}.`,
+          );
+          for (const target of targets) {
+            check(
+              targetKinds.includes(target.kind) && hasText(target.form) && hasText(target.note) &&
+                (target.kind === 'auxiliary' ? target.cue === undefined : hasText(target.cue)) &&
+                items.some((item) => item.type === 'choice' && item.target === target.kind),
+              `Некорректная цель выбора ${target.kind} в ${example.id}.`,
+            );
+          }
+          continue;
+        }
         if (example.choice?.cue !== undefined) {
           check(hasText(example.choice.cue), `Пустая начальная форма в ${example.id}.`);
           const entry = inflections.find((form) => form.initial === example.choice.cue);
@@ -189,9 +235,10 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
         const example = block.examples.find((example) => example.id === item.exampleId);
         check(Boolean(example), `${context}: не найден исходный пример.`);
         if (!example) continue;
+        const target = example.choiceTargets?.find((target) => target.kind === item.target);
         check(
           item.ru === example.ru &&
-            item.note === example.note &&
+            item.note === (target?.note ?? example.note) &&
             item.colloquial === example.colloquial &&
             item.practiceGroup === example.practiceGroup,
           `${context}: перевод, пояснение, разговорный пример или группа практики расходятся с источником.`,
@@ -207,28 +254,44 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
         if (item.type === 'choice') {
           check(item.variant === undefined, `${context}: выбор формы использует основной образец.`);
           check(
+            example.choiceTargets ? Boolean(target) && item.id === example.id + '-choice-' + target.kind : item.target === undefined,
+            `${context}: идентификатор или вид цели не соответствует примеру.`,
+          );
+          check(
             hasText(item.prompt) && item.prompt.split('___').length === 2,
             `${context}: должен быть ровно один пропуск.`,
           );
+          const form = target?.form ?? example.form;
           check(
-            item.prompt?.replace('___', example.form) === example.sentence,
+            hasText(form) && item.prompt?.replace('___', form) === example.sentence,
             `${context}: пропуск не соответствует исходному предложению.`,
           );
-          const accepted = example.choice?.answers ?? (
+          if (target) {
+            const words = example.sentence.split(' ');
+            const token = words[target.wordIndex];
+            const suffix = token?.endsWith('։') ? '։' : '';
+            check(
+              Number.isInteger(target.wordIndex) && token === target.form + suffix &&
+                item.prompt === words.map((word, index) => index === target.wordIndex ? '___' + suffix : word).join(' '),
+              `${context}: пропуск не совпадает с указанным словом.`,
+            );
+          }
+          const sourceChoice = target ?? example.choice;
+          const accepted = sourceChoice?.answers ?? (
             example.form === 'է'
               ? ['է', 'ա']
               : example.form === 'չէ'
                 ? ['չէ', 'չի']
                 : [example.form]
           );
-          if (example.choice) {
-            check(hasText(example.choice.instruction) && item.instruction === example.choice.instruction,
+          if (sourceChoice) {
+            check(hasText(sourceChoice.instruction) && item.instruction === sourceChoice.instruction,
               `${context}: нет инструкции или она расходится с источником.`);
-            check(item.cue === example.choice.cue, `${context}: начальная форма расходится с источником.`);
+            check(item.cue === sourceChoice.cue, `${context}: начальная форма расходится с источником.`);
             check(Array.isArray(accepted) && accepted.length > 0 && accepted.every(hasText) &&
-              new Set(accepted).size === accepted.length && accepted.includes(example.form),
+              new Set(accepted).size === accepted.length && accepted.includes(form),
               `${context}: неверные допустимые ответы.`);
-            check(JSON.stringify(item.options) === JSON.stringify(example.choice.options),
+            check(JSON.stringify(item.options) === JSON.stringify(sourceChoice.options),
               `${context}: варианты расходятся с источником.`);
           }
           check(
@@ -249,6 +312,9 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
             `${context}: допустимая форма отсутствует среди вариантов.`,
           );
         } else if (item.type === 'build') {
+          if (example.choiceTargets)
+            check(item.variant === undefined && item.id === example.id + '-build',
+              `${context}: ожидается сборка канонического предложения.`);
           check(
             Array.isArray(item.words) &&
               item.words.length > 1 &&

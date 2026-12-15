@@ -1,9 +1,9 @@
 import { Link, useParams } from 'react-router';
 import { grammarLessons } from '../data/grammar-lessons.ts';
-import type { Inflection, Lesson, LessonBlock, PluralExample, SentenceExample } from '../data/types.ts';
+import type { Inflection, Lesson, LessonBlock, PluralExample, SentenceExample, TheoryGroup } from '../data/types.ts';
 import { MaterialView, NotFound } from '../app/MaterialView.tsx';
 import { useStartPractice } from '../app/useStartPractice.ts';
-import { blockItems, grammarQuestions, mixedBlockItems, shuffled } from '../training/model.ts';
+import { blockItems, grammarQuestions, mixedBlockItemCount, mixedBlockItems, shuffled } from '../training/model.ts';
 import { Colloquial } from '../shared/Colloquial.tsx';
 import { TeacherAcknowledgment } from '../shared/TeacherAcknowledgment.tsx';
 
@@ -24,7 +24,7 @@ export function GrammarPage() {
             <Link className="lesson-tile" to={'/grammar/' + lesson.id} key={lesson.id}>
               <p className="eyebrow">Урок {index + 1}</p>
               <h2>{lesson.title}</h2>
-              <p>{lesson.lead}</p>
+              <p lang={lesson.leadLang} className={lesson.leadLang && 'armenian'}>{lesson.lead}</p>
             </Link>
           ))}
         </div>
@@ -95,6 +95,32 @@ function InflectionTable({
   );
 }
 
+function TheoryTable({ table }: { table: NonNullable<TheoryGroup['table']> }) {
+  return (
+    <div className="forms-wrap">
+      <table className="forms-table" aria-label={table.label}>
+        <thead>
+          <tr>{table.headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <tr key={row[0]}>
+              {row.map((cell, index) => {
+                const armenian = table.armenianColumns.includes(index);
+                return (
+                  <td key={index} lang={armenian ? 'hy' : undefined} className={armenian ? 'armenian' : undefined}>
+                    {cell}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function LessonBlockView({
   block,
   index,
@@ -143,14 +169,29 @@ function LessonBlockView({
           ))}
         </div>
       </div>
-      <Explanation text={block.rule} className="block-rule" />
+      {block.rule && <Explanation text={block.rule} className="block-rule" />}
       {Array.isArray(block.detail) ? (
         <div className="theory-groups">
           {block.detail.map((group, groupIndex) => (
             <div className="theory-group" key={groupIndex}>
               {group.title && <h4>{group.title}</h4>}
-              <Explanation text={group.text} className="block-detail" />
+              {group.text && <Explanation text={group.text} className="block-detail" />}
               {group.forms && <InflectionTable forms={group.forms} labels={inflectionLabels} />}
+              {group.examples && (
+                <ul className="theory-examples">
+                  {group.examples.map(({ parts, ru }, exampleIndex) => (
+                    <li key={exampleIndex}>
+                      <span className="example-pair" lang="hy">
+                        {parts.map((part, partIndex) => typeof part === 'string' ? part : (
+                          <strong className={'theory-' + part.emphasis} key={partIndex}>{part.text}</strong>
+                        ))}
+                      </span>
+                      {ru && <span className="example-ru">{ru}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {group.table && <TheoryTable table={group.table} />}
             </div>
           ))}
         </div>
@@ -220,7 +261,7 @@ export function LessonPage() {
           <h1 tabIndex={-1} data-material-heading>
             {lesson.title}
           </h1>
-          <p>{lesson.lead}</p>
+          <p lang={lesson.leadLang} className={lesson.leadLang && 'armenian'}>{lesson.lead}</p>
           {lesson.intro && <Explanation text={lesson.intro} />}
         </div>
         <div className="block-list">
@@ -249,7 +290,7 @@ export function LessonPage() {
             }
           >
             Смешанная тренировка ·{' '}
-            {lesson.blocks.reduce((sum, item) => sum + Math.min(3, item.examples.length), 0)}{' '}
+            {lesson.blocks.reduce((sum, item) => sum + mixedBlockItemCount(item), 0)}{' '}
             вопросов
           </button>
         </div>

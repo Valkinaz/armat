@@ -1,5 +1,34 @@
 import type { VocabularyEntry, VocabularySet } from './types.ts';
 
+const verbEntries: VocabularyEntry[] = [
+  { id: 'verb-speak', hy: 'խոսել', meanings: ['говорить'] },
+  { id: 'verb-go', hy: 'գնալ', meanings: ['идти'] },
+  { id: 'verb-start', hy: 'սկսել', meanings: ['начинать'] },
+  { id: 'verb-call', hy: 'զանգել', meanings: ['звонить'] },
+  { id: 'verb-answer', hy: 'պատասխանել', meanings: ['отвечать'] },
+  { id: 'verb-live', hy: 'ապրել', meanings: ['жить'] },
+  { id: 'verb-study', hy: 'սովորել', meanings: ['учиться'] },
+  { id: 'verb-write', hy: 'գրել', meanings: ['писать'] },
+  { id: 'verb-work', hy: 'աշխատել', meanings: ['работать'] },
+  { id: 'verb-open', hy: 'բացել', meanings: ['открывать'] },
+  { id: 'verb-close', hy: 'փակել', meanings: ['закрывать'] },
+  { id: 'verb-eat', hy: 'ուտել', meanings: ['есть', 'кушать'] },
+  { id: 'verb-drink', hy: 'խմել', meanings: ['пить'] },
+  { id: 'verb-buy', hy: 'գնել', meanings: ['покупать'] },
+  { id: 'verb-purchase', hy: 'առնել', meanings: ['покупать'] },
+  { id: 'verb-see', hy: 'տեսնել', meanings: ['видеть'] },
+  { id: 'verb-look', hy: 'նայել', meanings: ['смотреть'] },
+  { id: 'verb-love', hy: 'սիրել', meanings: ['любить'] },
+  { id: 'verb-play-instrument', hy: 'նվագել', meanings: ['играть на музыкальном инструменте'] },
+  { id: 'verb-sing', hy: 'երգել', meanings: ['петь'] },
+  { id: 'verb-give', hy: 'նվիրել', meanings: ['дарить'] },
+  { id: 'verb-do', hy: 'անել', meanings: ['делать'] },
+  { id: 'verb-dine', hy: 'ընթրել', meanings: ['ужинать'] },
+  { id: 'verb-walk', hy: 'զբոսնել', meanings: ['гулять'] },
+  { id: 'verb-translate', hy: 'թարգմանել', meanings: ['переводить'] },
+  { id: 'verb-be', hy: 'լինել', meanings: ['быть'] },
+];
+
 export const vocabularyEntries: VocabularyEntry[] = [
   { id: 'shabat', hy: 'շաբաթ', meanings: ['неделя', 'суббота'] },
   { id: 'monday', hy: 'երկուշաբթի', meanings: ['понедельник'] },
@@ -411,6 +440,7 @@ export const vocabularyEntries: VocabularyEntry[] = [
   { id: 'patience', hy: 'համբերություն', meanings: ['терпение'] },
   { id: 'luck', hy: 'հաջողություն', meanings: ['удача'] },
   { id: 'health', hy: 'առողջություն', meanings: ['здоровье'] },
+  ...verbEntries,
 ];
 
 export const vocabularySets: VocabularySet[] = [
@@ -615,4 +645,5 @@ export const vocabularySets: VocabularySet[] = [
       'happiness', 'mood', 'patience', 'luck', 'health',
     ],
   },
+  { id: 'verbs', title: 'Глаголы', entryIds: verbEntries.map((entry) => entry.id) },
 ];

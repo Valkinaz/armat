@@ -20,6 +20,7 @@ const addedSets = [
   ['family', 'Семья: близкие родственники', 20],
   ['extended-family', 'Семья: другие родственники', 20],
   ['vegetables', 'Овощи', 21],
+  ['verbs', 'Глаголы', 26],
 ] as const;
 
 async function startWords(page: Page, title: string, direction: VocabularyDirection) {
@@ -62,6 +63,8 @@ for (const direction of ['hy-ru', 'ru-hy'] as const) {
       await region.getByText('Посмотреть слова', { exact: true }).click();
       await expect(region.locator('.vocabulary-list li')).toHaveCount(count);
       const entries = setEntries(id);
+      if (id === 'verbs')
+        await expect(region.locator('.vocabulary-list .armenian')).toHaveText(entries.map((entry) => entry.hy));
       for (const entry of entries) {
         await expect(region.getByText(entry.hy, { exact: true })).toBeVisible();
         await expect(region.locator('.vocabulary-list li').filter({
