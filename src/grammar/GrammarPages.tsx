@@ -24,7 +24,7 @@ export function GrammarPage() {
             <Link className="lesson-tile" to={'/grammar/' + lesson.id} key={lesson.id}>
               <p className="eyebrow">Урок {index + 1}</p>
               <h2>{lesson.title}</h2>
-              <p lang={lesson.leadLang} className={lesson.leadLang && 'armenian'}>{lesson.lead}</p>
+              <p>{lesson.lead}</p>
             </Link>
           ))}
         </div>
@@ -261,7 +261,7 @@ export function LessonPage() {
           <h1 tabIndex={-1} data-material-heading>
             {lesson.title}
           </h1>
-          <p lang={lesson.leadLang} className={lesson.leadLang && 'armenian'}>{lesson.lead}</p>
+          <p>{lesson.lead}</p>
           {lesson.intro && <Explanation text={lesson.intro} />}
         </div>
         <div className="block-list">

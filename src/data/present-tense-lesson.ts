@@ -219,14 +219,6 @@ const affirmativeTheory: TheoryGroup[] = [
     },
     text: 'Разговорные варианты: **նա → ինքը**, **նրանք → իրանք**, **է → ա**.',
   },
-  {
-    title: 'Пример принципа практики',
-    examples: [
-      { parts: ['Ես ___ եմ։'], ru: 'Я работаю. Подсказка: աշխատել.' },
-      { parts: ['Ես աշխատում ___։'], ru: 'Я работаю.' },
-      { parts: ['Ես աշխատում եմ։'], ru: 'Я работаю.' },
-    ],
-  },
 ];
 
 const negativeTheory: TheoryGroup[] = [
@@ -333,8 +325,7 @@ const verbPractice: NonNullable<SentenceBlock['practice']> = {
 export const presentTenseLesson = createSentenceLesson({
   id: 'present-tense',
   title: 'Настоящее время',
-  lead: 'Ներկա ժամանակ',
-  leadLang: 'hy',
+  lead: 'Учимся говорить, что делаем и с кем, задавать вопросы и строить отрицания.',
   intro: 'В предыдущих уроках мы научились использовать вспомогательный глагол եմ и изменять существительные по падежам. Теперь научимся говорить о том, что мы делаем, задавать вопросы о действиях и отрицать их.',
   blocks: [
     {
