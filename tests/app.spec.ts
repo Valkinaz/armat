@@ -599,13 +599,15 @@ for (const answer of ['եղբայրն', 'եղբայրը']) {
 
 test('настоящее время доступно седьмым, показывает теорию и возвращает к блоку', async ({ page }) => {
   const path = '/grammar/present-tense';
+  const description = 'Учимся говорить, что делаем и с кем, задавать вопросы и строить отрицания.';
   await page.goto('/grammar');
   const tile = page.locator('.lesson-tile').last();
   await expect(tile).toHaveAttribute('href', path);
   await expect(tile).toContainText('Урок 7');
+  await expect(tile.getByText(description, { exact: true })).toBeVisible();
   await tile.click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Настоящее время');
-  await expect(page.getByText('Ներկա ժամանակ', { exact: true })).toHaveAttribute('lang', 'hy');
+  await expect(page.locator('.lesson-header').getByText(description, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText([
     'Утверждение', 'Отрицание', 'Вопросительные предложения', 'Послелог հետ — «с»',
   ]);

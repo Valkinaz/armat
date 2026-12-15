@@ -164,7 +164,6 @@ export interface Lesson {
   id: string;
   title: string;
   lead: string;
-  leadLang?: 'hy';
   intro?: string;
   inflectionLabels?: {
     heading: string;
