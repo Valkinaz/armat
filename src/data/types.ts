@@ -33,17 +33,20 @@ export interface PluralExample {
   note: string;
 }
 
-export interface SentenceExample {
+interface SentenceExampleBase {
   id: string;
-  person?: string;
-  form: string;
   sentence: string;
   ru: string;
   note: string;
+  practiceGroup?: string;
+}
+
+interface SingleChoiceExample extends SentenceExampleBase {
+  person?: string;
+  form: string;
   colloquial?: string;
   verbIndex?: number;
   choiceOnly?: boolean;
-  practiceGroup?: string;
   choice?: {
     wordIndex: number;
     answers: string[];
@@ -51,7 +54,31 @@ export interface SentenceExample {
     instruction: string;
     cue?: string;
   };
+  choiceTargets?: never;
 }
+
+export type ChoiceTargetKind = 'participle' | 'auxiliary' | 'genitive';
+
+export interface ChoiceTarget {
+  kind: ChoiceTargetKind;
+  wordIndex: number;
+  form: string;
+  answers: string[];
+  options: string[];
+  instruction: string;
+  cue?: string;
+  note: string;
+}
+
+export type SentenceExample = SingleChoiceExample | (SentenceExampleBase & {
+  choiceTargets: ChoiceTarget[];
+  person?: never;
+  form?: never;
+  colloquial?: never;
+  verbIndex?: never;
+  choiceOnly?: never;
+  choice?: never;
+});
 
 interface ExerciseBase {
   id: string;
@@ -65,6 +92,7 @@ interface ExerciseBase {
 
 export interface ChoiceExercise extends ExerciseBase {
   type: 'choice';
+  target?: ChoiceTargetKind;
   instruction?: string;
   cue?: string;
   prompt: string;
@@ -90,14 +118,24 @@ export interface Inflection {
 
 export interface TheoryGroup {
   title?: string;
-  text: string;
+  text?: string;
   forms?: Inflection[];
+  table?: {
+    label: string;
+    headings: string[];
+    rows: string[][];
+    armenianColumns: number[];
+  };
+  examples?: {
+    parts: (string | { text: string; emphasis: 'participle' | 'auxiliary' | 'ending' })[];
+    ru?: string;
+  }[];
 }
 
 interface BlockBase {
   id: string;
   title: string;
-  rule: string;
+  rule?: string;
   detail: string | TheoryGroup[];
 }
 
@@ -117,6 +155,7 @@ export interface Lesson {
   id: string;
   title: string;
   lead: string;
+  leadLang?: 'hy';
   intro?: string;
   inflectionLabels?: {
     heading: string;

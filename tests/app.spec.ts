@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { grammarLessons } from '../src/data/grammar-lessons.ts';
+import { presentTenseLesson } from '../src/data/present-tense-lesson.ts';
 import alphabet from '../src/data/alphabet.json' with { type: 'json' };
 
 const lessonPath = '/grammar/present-auxiliary';
@@ -11,12 +12,12 @@ const plurals = grammarLessons.flatMap((lesson) =>
   lesson.blocks.flatMap((block) => (block.exercises ? [] : block.examples)),
 );
 
-async function grammarQuestion(page: Page) {
+async function grammarQuestion(page: Page, bank = exercises) {
   await expect(page.getByRole('region', { name: 'Практика грамматики' })).toBeVisible();
   if (await page.getByRole('group', { name: 'Слова для сборки' }).isVisible()) {
     const ru = await page.locator('.grammar-translation').innerText();
     const colloquial = await page.locator('.question-card > .colloquial').isVisible();
-    const exercise = exercises.find(
+    const exercise = bank.find(
       (item) => item.type === 'build' && item.ru === ru && Boolean(item.variant) === colloquial,
     );
     if (!exercise || exercise.type !== 'build') throw new Error('Unknown build question');
@@ -36,7 +37,7 @@ async function grammarQuestion(page: Page) {
     };
   });
   const ru = await page.locator('.grammar-translation').innerText();
-  const exercise = exercises.find((item) =>
+  const exercise = bank.find((item) =>
     item.type === 'choice' && item.prompt === prompt && item.cue === cue && item.ru === ru,
   );
   if (exercise?.type === 'choice') {
@@ -59,8 +60,8 @@ async function grammarQuestion(page: Page) {
   };
 }
 
-async function answerGrammar(page: Page, wrong = false) {
-  const question = await grammarQuestion(page);
+async function answerGrammar(page: Page, wrong = false, bank = exercises) {
+  const question = await grammarQuestion(page, bank);
   if (question.kind === 'build') {
     const bank = page.getByRole('group', { name: 'Слова для сборки' });
     const words = wrong ? [...question.words].reverse() : question.words;
@@ -595,3 +596,67 @@ for (const answer of ['եղբայրն', 'եղբայրը']) {
     await expect(page).toHaveURL('/grammar/definite-article/blocks/context');
   });
 }
+
+test('настоящее время доступно седьмым, показывает теорию и возвращает к блоку', async ({ page }) => {
+  const path = '/grammar/present-tense';
+  await page.goto('/grammar');
+  const tile = page.locator('.lesson-tile').last();
+  await expect(tile).toHaveAttribute('href', path);
+  await expect(tile).toContainText('Урок 7');
+  await tile.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Настоящее время');
+  await expect(page.getByText('Ներկա ժամանակ', { exact: true })).toHaveAttribute('lang', 'hy');
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    'Утверждение', 'Отрицание', 'Вопросительные предложения', 'Послелог հետ — «с»',
+  ]);
+  await expect(page.locator('.theory-ending')).toHaveText(['ել', 'ում', 'ալ', 'ում']);
+  await expect(page.getByRole('table', { name: 'Утверждение по лицам' }).getByRole('row')).toHaveCount(7);
+  const title = page.getByRole('heading', { name: 'Вопросительные предложения', exact: true });
+  await title.getByRole('link').click();
+  await expect(page).toHaveURL(path + '/blocks/questions');
+  await expect(title).toBeFocused();
+  const block = page.getByRole('region', { name: 'Вопросительные предложения' });
+  await expect(block.locator('.theory-participle')).toHaveText(['աշխատում', 'աշխատում']);
+  await expect(block.locator('.theory-auxiliary')).toHaveText(['ես', 'ես']);
+  await block.getByRole('button', { name: 'Выбрать форму' }).click();
+  await expect(page.getByText('Задание 1 из 6')).toBeVisible();
+  await page.getByRole('link', { name: '← К уроку' }).click();
+  await expect(page).toHaveURL(path + '/blocks/questions');
+  await expect(title).toBeFocused();
+  await page.reload();
+  await expect(title).toBeFocused();
+});
+
+test('настоящее время даёт по три задания из каждого блока и повторяет ту же цель', async ({ page }) => {
+  const bank = presentTenseLesson.blocks.flatMap((block) => block.exercises ?? []);
+  await page.goto('/grammar/present-tense');
+  await page.getByRole('button', { name: 'Смешанная тренировка · 12 вопросов' }).click();
+  const seen = new Set<string>();
+  const byBlock = new Map<string, string[]>();
+  let wrongKey: string | undefined;
+  for (let index = 0; index < 12; index++) {
+    const question = await grammarQuestion(page, bank);
+    const item = bank.find((exercise) => exercise.id === question.key)!;
+    expect(seen.has(item.exampleId)).toBe(false);
+    seen.add(item.exampleId);
+    const block = presentTenseLesson.blocks.find((block) =>
+      block.exercises?.some((exercise) => exercise.id === item.id),
+    )!;
+    byBlock.set(block.id, [...(byBlock.get(block.id) ?? []), item.type === 'choice' ? item.target! : 'build']);
+    const wrong = question.kind === 'choice' && !wrongKey;
+    if (wrong) wrongKey = question.key;
+    await answerGrammar(page, wrong, bank);
+    await nextGrammar(page);
+  }
+  for (const id of ['affirmative', 'negative', 'questions'])
+    expect(byBlock.get(id)?.sort()).toEqual(['auxiliary', 'build', 'participle']);
+  expect([['auxiliary', 'build', 'genitive'], ['build', 'genitive', 'participle']]).toContainEqual(
+    byBlock.get('with-postposition')?.sort(),
+  );
+  await expect(page.getByText('Правильных ответов: 11 из 12.')).toBeVisible();
+  await page.getByRole('button', { name: 'Повторить ошибки' }).click();
+  expect((await grammarQuestion(page, bank)).key).toBe(wrongKey);
+  await answerGrammar(page, false, bank);
+  await nextGrammar(page);
+  await expect(page.getByText('Правильных ответов: 1 из 1.')).toBeVisible();
+});

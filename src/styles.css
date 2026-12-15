@@ -513,6 +513,24 @@ h1 {
 .theory-group .block-detail {
   margin: 0;
 }
+.theory-group .forms-wrap:last-child {
+  margin-bottom: 0;
+}
+.theory-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px 18px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.theory-ending,
+.theory-participle {
+  color: var(--green);
+}
+.theory-auxiliary {
+  color: #85462d;
+}
 .examples {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

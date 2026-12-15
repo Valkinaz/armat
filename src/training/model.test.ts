@@ -345,10 +345,11 @@ describe('уроки об артиклях', () => {
       'Տետրերս կանաչ են։', 'Հեռախոսներս նոր են։', 'Գրիչներդ սև են։',
     ]);
     for (const suffix of ['ս', 'դ'])
-      expect(block.examples.filter((example) => example.form.endsWith(suffix))).toHaveLength(3);
+      expect(block.examples.filter((example) => example.form?.endsWith(suffix))).toHaveLength(3);
     expect(blockItems(block, 'choice')).toHaveLength(6);
     expect(blockItems(block, 'build')).toHaveLength(6);
     for (const example of block.examples) {
+      if (example.choiceTargets) throw new Error('Expected single choice example');
       const exercises = block.exercises.filter((exercise) => exercise.exampleId === example.id);
       expect(exercises.map((exercise) => exercise.type)).toEqual(['choice', 'build']);
       for (const exercise of exercises) {

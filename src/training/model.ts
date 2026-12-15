@@ -1,5 +1,5 @@
 import type {
-  Letter, LessonBlock, PluralExample, SentenceExercise, VocabularySettings,
+  ChoiceTargetKind, Letter, LessonBlock, PluralExample, SentenceExercise, VocabularySettings,
 } from '../data/types.ts';
 import type { VocabularyQuestion } from '../vocabulary/model.ts';
 
@@ -58,12 +58,67 @@ export function alphabetQuestions(
   }));
 }
 
+function hasChoiceTargets(exercises: SentenceExercise[]) {
+  return exercises.some((item) => item.type === 'choice' && item.target);
+}
+
+function targetedBlockItems(
+  exercises: SentenceExercise[],
+  mode: 'choice' | 'build' | 'mixed',
+  random: Random,
+): SentenceExercise[] {
+  const pool = shuffled(exercises, random);
+  const used = new Set<string>();
+  const picked: SentenceExercise[] = [];
+  function pick(kind: ChoiceTargetKind | 'build', group?: string) {
+    const item = pool.find((candidate) =>
+      !used.has(candidate.exampleId) &&
+      (kind === 'build' ? candidate.type === 'build' : candidate.type === 'choice' && candidate.target === kind) &&
+      (group === undefined || candidate.practiceGroup === group),
+    );
+    if (!item) throw new Error('Недостаточно примеров для тренировки: ' + kind);
+    used.add(item.exampleId);
+    picked.push(item);
+  }
+
+  const hasGenitive = exercises.some((item) => item.type === 'choice' && item.target === 'genitive');
+  if (mode === 'build') {
+    for (let count = 0; count < 6; count++) pick('build');
+  } else if (mode === 'mixed') {
+    if (hasGenitive) {
+      pick('genitive');
+      pick(random() < 0.5 ? 'participle' : 'auxiliary');
+    } else {
+      pick('participle');
+      pick('auxiliary');
+    }
+    pick('build');
+  } else if (hasGenitive) {
+    for (let count = 0; count < 4; count++) pick('genitive');
+    pick('participle');
+    pick('auxiliary');
+  } else {
+    const targets = shuffled<ChoiceTargetKind>(
+      ['participle', 'participle', 'participle', 'auxiliary', 'auxiliary', 'auxiliary'],
+      random,
+    );
+    if (pool.some((item) => item.practiceGroup === 'yes-no')) {
+      pick(targets[0], 'yes-no');
+      pick(targets[1], 'question-word');
+      targets.splice(0, 2);
+    }
+    for (const target of targets) pick(target);
+  }
+  return shuffled(picked, random);
+}
+
 export function blockItems(
   block: LessonBlock,
   mode: 'choice' | 'build' = 'choice',
   random: Random = Math.random,
 ): GrammarItem[] {
   if (!block.exercises) return shuffled(block.examples, random).slice(0, 6);
+  if (hasChoiceTargets(block.exercises)) return targetedBlockItems(block.exercises, mode, random);
   const candidates = shuffled(block.exercises.filter((item) => item.type === mode), random);
   if (!candidates.some((item) => item.practiceGroup)) return candidates.slice(0, 6);
   const firstByGroup = new Map<string, SentenceExercise>();
@@ -81,6 +136,7 @@ export function blockItems(
 
 export function mixedBlockItems(block: LessonBlock, random: Random = Math.random): GrammarItem[] {
   if (!block.exercises) return shuffled(block.examples, random).slice(0, 3);
+  if (hasChoiceTargets(block.exercises)) return targetedBlockItems(block.exercises, 'mixed', random);
   if (block.exercises.some((item) => item.practiceGroup)) {
     const candidates = shuffled(block.exercises, random);
     const picked: SentenceExercise[] = [];

@@ -8,6 +8,39 @@ export function createSentenceLesson(source: SentenceLessonSource): Lesson {
       ...block,
       exercises: block.examples.flatMap((example) => {
         const words = example.sentence.split(' ');
+        const shared = {
+          exampleId: example.id,
+          sentence: example.sentence,
+          ru: example.ru,
+          note: example.note,
+          ...(example.practiceGroup && { practiceGroup: example.practiceGroup }),
+        };
+        if (example.choiceTargets) {
+          return [
+            ...example.choiceTargets.map((target): SentenceExercise => {
+              const token = words[target.wordIndex];
+              const punctuation = token?.endsWith('։') ? '։' : '';
+              if (token !== target.form + punctuation)
+                throw new Error('Целевая форма не совпадает со словом в ' + example.id);
+              const prompt = words.map((word, index) =>
+                index === target.wordIndex ? '___' + punctuation : word,
+              ).join(' ');
+              return {
+                ...shared,
+                id: example.id + '-choice-' + target.kind,
+                type: 'choice',
+                target: target.kind,
+                prompt,
+                answers: target.answers,
+                options: target.options,
+                instruction: target.instruction,
+                ...(target.cue && { cue: target.cue }),
+                note: target.note,
+              };
+            }),
+            { ...shared, id: example.id + '-build', type: 'build', words },
+          ];
+        }
         const wordIndex = example.choice?.wordIndex ?? example.verbIndex ?? words.length - 1;
         const promptWords = [...words];
         promptWords[wordIndex] = promptWords[wordIndex].replace(example.form, '___');
@@ -20,17 +53,10 @@ export function createSentenceLesson(source: SentenceLessonSource): Lesson {
         const distractors = [...forms.slice(position + 1), ...forms.slice(0, position)].filter(
           (form) => !answers.includes(form),
         );
-        const shared = {
-          exampleId: example.id,
-          sentence: example.sentence,
-          ru: example.ru,
-          note: example.note,
-          colloquial: example.colloquial,
-          ...(example.practiceGroup && { practiceGroup: example.practiceGroup }),
-        };
+        const legacyShared = { ...shared, colloquial: example.colloquial };
         const exercises: SentenceExercise[] = [
           {
-            ...shared,
+            ...legacyShared,
             id: example.id + '-choice',
             type: 'choice',
             prompt: promptWords.join(' '),
@@ -41,10 +67,10 @@ export function createSentenceLesson(source: SentenceLessonSource): Lesson {
           },
         ];
         if (example.choiceOnly) return exercises;
-        exercises.push({ ...shared, id: example.id + '-build', type: 'build', words });
+        exercises.push({ ...legacyShared, id: example.id + '-build', type: 'build', words });
         if (example.colloquial) {
           exercises.push({
-            ...shared,
+            ...legacyShared,
             id: example.id + '-build-colloquial',
             type: 'build',
             variant: 'colloquial',
