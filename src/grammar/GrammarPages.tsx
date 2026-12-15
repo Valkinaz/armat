@@ -3,7 +3,7 @@ import { grammarLessons } from '../data/grammar-lessons.ts';
 import type { Inflection, Lesson, LessonBlock, PluralExample, SentenceExample, TheoryGroup } from '../data/types.ts';
 import { MaterialView, NotFound } from '../app/MaterialView.tsx';
 import { useStartPractice } from '../app/useStartPractice.ts';
-import { blockItems, grammarQuestions, mixedBlockItems, shuffled } from '../training/model.ts';
+import { blockItems, grammarQuestions, mixedBlockItemCount, mixedBlockItems, shuffled } from '../training/model.ts';
 import { Colloquial } from '../shared/Colloquial.tsx';
 import { TeacherAcknowledgment } from '../shared/TeacherAcknowledgment.tsx';
 
@@ -290,7 +290,7 @@ export function LessonPage() {
             }
           >
             Смешанная тренировка ·{' '}
-            {lesson.blocks.reduce((sum, item) => sum + Math.min(3, item.examples.length), 0)}{' '}
+            {lesson.blocks.reduce((sum, item) => sum + mixedBlockItemCount(item), 0)}{' '}
             вопросов
           </button>
         </div>

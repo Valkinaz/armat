@@ -1,5 +1,5 @@
 import type {
-  ChoiceTargetKind, Letter, LessonBlock, PluralExample, SentenceExercise, VocabularySettings,
+  Letter, LessonBlock, PluralExample, PracticeSelection, SentenceBlock, SentenceExercise, VocabularySettings,
 } from '../data/types.ts';
 import type { VocabularyQuestion } from '../vocabulary/model.ts';
 
@@ -58,58 +58,63 @@ export function alphabetQuestions(
   }));
 }
 
-function hasChoiceTargets(exercises: SentenceExercise[]) {
-  return exercises.some((item) => item.type === 'choice' && item.target);
-}
-
-function targetedBlockItems(
-  exercises: SentenceExercise[],
+function configuredBlockItems(
+  block: SentenceBlock,
   mode: 'choice' | 'build' | 'mixed',
+  { quotas, requiredGroups = [] }: PracticeSelection,
   random: Random,
 ): SentenceExercise[] {
-  const pool = shuffled(exercises, random);
+  const size = quotas.reduce((total, quota) => total + quota.count, 0);
+  const pool = shuffled(block.exercises, random);
+  if (!size || size > new Set(pool.map((item) => item.exampleId)).size ||
+      quotas.some(({ count, type }) => !Number.isSafeInteger(count) || count < 1 || (mode !== 'mixed' && type !== mode)))
+    throw new Error('Некорректные квоты тренировки ' + block.id + ' (' + mode + ')');
+
+  const slots = quotas.flatMap((quota) => {
+    const candidates = pool.filter((item) => item.type === quota.type);
+    return Array.from({ length: quota.count }, () => {
+      if (quota.type === 'build' || !quota.targets) return candidates;
+      // Each allowed target gets the same chance to be tried first, regardless of its bank size.
+      return shuffled(quota.targets, random).flatMap((target) =>
+        candidates.filter((item) => item.type === 'choice' && item.target === target),
+      );
+    });
+  });
+  slots.sort((left, right) => left.length - right.length);
+
   const used = new Set<string>();
   const picked: SentenceExercise[] = [];
-  function pick(kind: ChoiceTargetKind | 'build', group?: string) {
-    const item = pool.find((candidate) =>
-      !used.has(candidate.exampleId) &&
-      (kind === 'build' ? candidate.type === 'build' : candidate.type === 'choice' && candidate.target === kind) &&
-      (group === undefined || candidate.practiceGroup === group),
-    );
-    if (!item) throw new Error('Недостаточно примеров для тренировки: ' + kind);
-    used.add(item.exampleId);
-    picked.push(item);
+  function fill(index: number, missingGroups: ReadonlySet<string>): boolean {
+    if (index === slots.length) return missingGroups.size === 0;
+    const available = slots.slice(index).flat().filter((item) => !used.has(item.exampleId));
+    if (new Set(available.map((item) => item.exampleId)).size < slots.length - index ||
+        missingGroups.size > slots.length - index ||
+        [...missingGroups].some((group) => !available.some((item) => item.practiceGroup === group)))
+      return false;
+
+    for (const candidate of slots[index]) {
+      if (used.has(candidate.exampleId)) continue;
+      const remainingGroups = new Set(missingGroups);
+      if (candidate.practiceGroup) remainingGroups.delete(candidate.practiceGroup);
+      picked.push(candidate);
+      used.add(candidate.exampleId);
+      if (fill(index + 1, remainingGroups)) return true;
+      used.delete(candidate.exampleId);
+      picked.pop();
+    }
+    return false;
   }
 
-  const hasGenitive = exercises.some((item) => item.type === 'choice' && item.target === 'genitive');
-  if (mode === 'build') {
-    for (let count = 0; count < 6; count++) pick('build');
-  } else if (mode === 'mixed') {
-    if (hasGenitive) {
-      pick('genitive');
-      pick(random() < 0.5 ? 'participle' : 'auxiliary');
-    } else {
-      pick('participle');
-      pick('auxiliary');
-    }
-    pick('build');
-  } else if (hasGenitive) {
-    for (let count = 0; count < 4; count++) pick('genitive');
-    pick('participle');
-    pick('auxiliary');
-  } else {
-    const targets = shuffled<ChoiceTargetKind>(
-      ['participle', 'participle', 'participle', 'auxiliary', 'auxiliary', 'auxiliary'],
-      random,
-    );
-    if (pool.some((item) => item.practiceGroup === 'yes-no')) {
-      pick(targets[0], 'yes-no');
-      pick(targets[1], 'question-word');
-      targets.splice(0, 2);
-    }
-    for (const target of targets) pick(target);
-  }
+  if (!fill(0, new Set(requiredGroups)))
+    throw new Error('Недостаточно совместимых примеров для тренировки ' + block.id + ' (' + mode + ')');
   return shuffled(picked, random);
+}
+
+export function mixedBlockItemCount(block: LessonBlock): number {
+  const selection = block.exercises && block.practice?.mixed;
+  return selection
+    ? selection.quotas.reduce((total, quota) => total + quota.count, 0)
+    : Math.min(3, block.examples.length);
 }
 
 export function blockItems(
@@ -118,7 +123,7 @@ export function blockItems(
   random: Random = Math.random,
 ): GrammarItem[] {
   if (!block.exercises) return shuffled(block.examples, random).slice(0, 6);
-  if (hasChoiceTargets(block.exercises)) return targetedBlockItems(block.exercises, mode, random);
+  if (block.practice) return configuredBlockItems(block, mode, block.practice[mode], random);
   const candidates = shuffled(block.exercises.filter((item) => item.type === mode), random);
   if (!candidates.some((item) => item.practiceGroup)) return candidates.slice(0, 6);
   const firstByGroup = new Map<string, SentenceExercise>();
@@ -136,7 +141,7 @@ export function blockItems(
 
 export function mixedBlockItems(block: LessonBlock, random: Random = Math.random): GrammarItem[] {
   if (!block.exercises) return shuffled(block.examples, random).slice(0, 3);
-  if (hasChoiceTargets(block.exercises)) return targetedBlockItems(block.exercises, 'mixed', random);
+  if (block.practice) return configuredBlockItems(block, 'mixed', block.practice.mixed, random);
   if (block.exercises.some((item) => item.practiceGroup)) {
     const candidates = shuffled(block.exercises, random);
     const picked: SentenceExercise[] = [];

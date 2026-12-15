@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { grammarLessons as lessons } from '../src/data/grammar-lessons.ts';
 import { vocabularyEntries, vocabularySets } from '../src/data/vocabulary.ts';
+import { blockItems, mixedBlockItems } from '../src/training/model.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
@@ -101,6 +102,17 @@ if (!Array.isArray(lessons) || lessons.length === 0) {
         `Некорректный или повторный id блока в ${lesson.id}.`,
       );
       blockIds.add(block.id);
+      if (block.practice) {
+        const random = () => 0.5;
+        for (const mode of ['choice', 'build', 'mixed']) {
+          try {
+            if (mode === 'mixed') mixedBlockItems(block, random);
+            else blockItems(block, mode, random);
+          } catch (error) {
+            errors.push(`Урок ${lesson.id}, блок ${block.id}, режим ${mode}: ${error.message}`);
+          }
+        }
+      }
       check(
         hasText(block.title) &&
           (hasText(block.rule) || (block.rule === undefined && Array.isArray(block.detail))) &&

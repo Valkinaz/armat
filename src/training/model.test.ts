@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import alphabet from '../data/alphabet.json';
 import { grammarLessons } from '../data/grammar-lessons.ts';
-import type { BuildExercise, SentenceBlock } from '../data/types.ts';
+import type { BuildExercise, ChoiceExercise, SentenceBlock } from '../data/types.ts';
 import {
   acceptedAnswers,
   alphabetQuestions,
@@ -9,6 +9,7 @@ import {
   createSession,
   evaluateAnswer,
   grammarQuestions,
+  mixedBlockItemCount,
   mixedBlockItems,
   prepareGrammarQuestion,
   retryQuestions,
@@ -37,6 +38,84 @@ const repeated: BuildExercise = {
   ru: 'Тест повторяющихся слов',
   note: 'Тест',
 };
+
+describe('отбор по настройкам учебного блока', () => {
+  function choice(exampleId: string, target: NonNullable<ChoiceExercise['target']>, practiceGroup: string): ChoiceExercise {
+    return {
+      id: exampleId + '-' + target, exampleId, target, practiceGroup,
+      type: 'choice', sentence: repeated.sentence, ru: repeated.ru, note: repeated.note,
+      prompt: '___ слово ещё', answers: ['слово'], options: ['слово', 'пример', 'форма', 'вопрос'],
+    };
+  }
+
+  const block: SentenceBlock = {
+    ...sentenceBlock,
+    id: 'configured',
+    exercises: [
+      choice('shared', 'participle', 'counterexample'),
+      choice('free', 'participle', 'comparison'),
+      choice('shared', 'auxiliary', 'counterexample'),
+      choice('second', 'auxiliary', 'comparison'),
+      repeated,
+    ],
+    practice: {
+      choice: { quotas: [{ type: 'choice', count: 2, targets: ['auxiliary'] }] },
+      build: { quotas: [{ type: 'build', count: 1 }] },
+      mixed: {
+        quotas: [
+          { type: 'choice', count: 1, targets: ['participle'] },
+          { type: 'choice', count: 2, targets: ['auxiliary'] },
+          { type: 'build', count: 1 },
+        ],
+        requiredGroups: ['comparison', 'counterexample'],
+      },
+    },
+  };
+  const originalOrder = () => 0.999;
+
+  it('заменяет первый подходящий пример, чтобы набрать все квоты на разных примерах', () => {
+    expect(mixedBlockItemCount(block)).toBe(4);
+    expect(mixedBlockItems(block, originalOrder).map((item) => 'id' in item && item.id)).toEqual([
+      repeated.id, 'free-participle', 'shared-auxiliary', 'second-auxiliary',
+    ]);
+    expect(blockItems(block, 'choice', originalOrder).map((item) => 'id' in item && item.id)).toEqual([
+      'shared-auxiliary', 'second-auxiliary',
+    ]);
+    expect(blockItems(block, 'build', originalOrder)).toEqual([repeated]);
+  });
+
+  it('сообщает блок и режим, когда квоты нельзя набрать без повторов', () => {
+    const impossible = {
+      ...block,
+      exercises: block.exercises.filter((item) => item.exampleId !== 'free').concat({
+        ...repeated, id: 'extra', exampleId: 'extra',
+      }),
+    };
+    expect(() => mixedBlockItems(impossible, originalOrder)).toThrow('configured (mixed)');
+  });
+
+  it('сообщает о недоступной обязательной группе даже при достаточном числе примеров', () => {
+    const practice = block.practice!;
+    const impossible = {
+      ...block,
+      practice: { ...practice, mixed: { ...practice.mixed, requiredGroups: ['missing'] } },
+    };
+    expect(() => mixedBlockItems(impossible, originalOrder)).toThrow('configured (mixed)');
+  });
+
+  it('выбирает между допустимыми целями независимо от размера их банков', () => {
+    const practice = block.practice!;
+    const alternatives: SentenceBlock = {
+      ...block,
+      exercises: [...block.exercises, choice('third', 'auxiliary', 'comparison')],
+      practice: { ...practice, mixed: {
+        quotas: [{ type: 'choice', count: 1, targets: ['participle', 'auxiliary'] }],
+      } },
+    };
+    for (const [random, target] of [[originalOrder, 'participle'], [() => 0, 'auxiliary']] as const)
+      expect(mixedBlockItems(alternatives, random)).toEqual([expect.objectContaining({ target })]);
+  });
+});
 
 describe('подготовка вопросов', () => {
   it('включает только выбранные буквы, с правильным ответом и разными вариантами', () => {

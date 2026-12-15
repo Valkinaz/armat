@@ -1,5 +1,5 @@
 import { createSentenceLesson } from './sentence-exercises.ts';
-import type { ChoiceTarget, SentenceExample, TheoryGroup } from './types.ts';
+import type { ChoiceTarget, SentenceBlock, SentenceExample, TheoryGroup } from './types.ts';
 
 const participles = [
   'աշխատում', 'ապրում', 'խոսում', 'գնում', 'սկսում', 'զանգում',
@@ -317,6 +317,19 @@ const withTheory: TheoryGroup[] = [
   },
 ];
 
+const verbPractice: NonNullable<SentenceBlock['practice']> = {
+  choice: { quotas: [
+    { type: 'choice', count: 3, targets: ['participle'] },
+    { type: 'choice', count: 3, targets: ['auxiliary'] },
+  ] },
+  build: { quotas: [{ type: 'build', count: 6 }] },
+  mixed: { quotas: [
+    { type: 'choice', count: 1, targets: ['participle'] },
+    { type: 'choice', count: 1, targets: ['auxiliary'] },
+    { type: 'build', count: 1 },
+  ] },
+};
+
 export const presentTenseLesson = createSentenceLesson({
   id: 'present-tense',
   title: 'Настоящее время',
@@ -330,6 +343,7 @@ export const presentTenseLesson = createSentenceLesson({
       rule: 'Чтобы образовать настоящее время, у изучаемых глаголов заменяем окончание инфинитива **-ել** или **-ալ** на **-ում** и добавляем вспомогательный глагол.',
       detail: affirmativeTheory,
       examples: verbExamples('affirmative', affirmativeRows),
+      practice: verbPractice,
     },
     {
       id: 'negative',
@@ -337,6 +351,7 @@ export const presentTenseLesson = createSentenceLesson({
       rule: 'Чтобы образовать отрицательную форму настоящего времени, добавляем отрицательную частицу **չ** к вспомогательному глаголу и ставим его перед причастием.',
       detail: negativeTheory,
       examples: verbExamples('negative', negativeRows),
+      practice: verbPractice,
     },
     {
       id: 'questions',
@@ -346,6 +361,10 @@ export const presentTenseLesson = createSentenceLesson({
         ...verbExamples('questions', yesNoRows, 'yes-no'),
         ...verbExamples('questions', questionWordRows, 'question-word'),
       ],
+      practice: {
+        ...verbPractice,
+        choice: { ...verbPractice.choice, requiredGroups: ['yes-no', 'question-word'] },
+      },
     },
     {
       id: 'with-postposition',
@@ -365,6 +384,19 @@ export const presentTenseLesson = createSentenceLesson({
         ...verbExamples('with-postposition', withVerbRows),
         withAuxiliaryOnly,
       ],
+      practice: {
+        build: verbPractice.build,
+        choice: { quotas: [
+          { type: 'choice', count: 4, targets: ['genitive'] },
+          { type: 'choice', count: 1, targets: ['participle'] },
+          { type: 'choice', count: 1, targets: ['auxiliary'] },
+        ] },
+        mixed: { quotas: [
+          { type: 'choice', count: 1, targets: ['genitive'] },
+          { type: 'choice', count: 1, targets: ['participle', 'auxiliary'] },
+          { type: 'build', count: 1 },
+        ] },
+      },
     },
   ],
 });

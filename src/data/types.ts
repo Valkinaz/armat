@@ -144,9 +144,18 @@ export interface PluralBlock extends BlockBase {
   exercises?: never;
 }
 
+export interface PracticeSelection {
+  quotas: readonly (
+    | { type: 'build'; count: number }
+    | { type: 'choice'; count: number; targets?: readonly [ChoiceTargetKind, ...ChoiceTargetKind[]] }
+  )[];
+  requiredGroups?: readonly string[];
+}
+
 export interface SentenceBlock extends BlockBase {
   examples: SentenceExample[];
   exercises: SentenceExercise[];
+  practice?: Record<'choice' | 'build' | 'mixed', PracticeSelection>;
 }
 
 export type LessonBlock = PluralBlock | SentenceBlock;
