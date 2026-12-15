@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 import { vocabularyEntries, vocabularySets } from '../src/data/vocabulary.ts';
 import type { VocabularyDirection, VocabularyEntry } from '../src/data/types.ts';
 
-const heading = 'Выбери наборы для тренировки';
+const heading = 'Слова и выражения';
+const searchLabel = 'Найти слово или выражение';
 const directionLabels = { 'hy-ru': 'Армянский → русский', 'ru-hy': 'Русский → армянский' };
 const setEntries = (...setIds: string[]) => {
   const entryIds = new Set(vocabularySets.filter((set) => setIds.includes(set.id)).flatMap((set) => set.entryIds));
@@ -18,6 +19,7 @@ const addedSets = [
   ['demonstratives-and-questions', 'Указательные и вопросительные слова', 16],
   ['family', 'Семья: близкие родственники', 20],
   ['extended-family', 'Семья: другие родственники', 20],
+  ['vegetables', 'Овощи', 21],
 ] as const;
 
 async function startWords(page: Page, title: string, direction: VocabularyDirection) {
@@ -103,7 +105,7 @@ for (const direction of ['hy-ru', 'ru-hy'] as const) {
 
 test('новые темы доступны в списке и раскрывают свой материал', async ({ page }) => {
   await page.goto('/words');
-  await expect(page.locator('.vocabulary-select')).toHaveCount(24);
+  await expect(page.locator('.vocabulary-select')).toHaveCount(vocabularySets.length);
   for (const [title, count] of [
     ['Продукты и еда', 32], ['Части тела', 27], ['Фрукты', 19],
     ['Ягоды, орехи и сухофрукты', 15], ['Времена года и погода', 12], ['Время и календарь', 15],
@@ -116,6 +118,80 @@ test('новые темы доступны в списке и раскрываю
     await expect(region.locator('.vocabulary-list li')).toHaveCount(count);
     await details.click();
   }
+});
+
+test('поиск показывает переводы из всех наборов и поднимает точные совпадения', async ({ page }) => {
+  await page.goto('/words');
+  const search = page.getByRole('searchbox', { name: searchLabel });
+  const results = page.getByRole('search');
+  const rows = results.getByRole('listitem');
+  const status = results.getByRole('status');
+  await expect(page.getByRole('button', { name: 'Начать тренировку', exact: true })).toBeDisabled();
+  await search.fill('брат');
+  await expect(rows.nth(0).getByText('եղբայր', { exact: true })).toBeVisible();
+  await expect(rows.nth(1).getByText('ախպեր', { exact: true })).toBeVisible();
+  await expect(rows.nth(1)).toContainText('(разг.)');
+
+  await search.fill('  ДЕНЬ  ');
+  await expect(rows.nth(0).getByText('օր', { exact: true })).toBeVisible();
+  await expect(rows.nth(1).getByText('Բարի օր', { exact: true })).toBeVisible();
+
+  await search.fill('тетя');
+  await expect(rows.nth(0)).toContainText('тётя (папина сестра)');
+  await expect(rows.nth(2)).toContainText('тётя (мамина сестра)');
+
+  await search.fill('суббота');
+  await expect(status).toHaveText('Совпадений — 1');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('неделя; суббота');
+
+  await search.fill('ՇԱԲ');
+  await expect(results.getByText('շաբաթ', { exact: true })).toBeVisible();
+  await search.fill('несуществующееслово');
+  await expect(status).toHaveText('Ничего не найдено');
+  await expect(rows).toHaveCount(0);
+});
+
+test('очистка поиска с клавиатуры восстанавливает наборы, а уход со страницы сбрасывает запрос', async ({ page }) => {
+  await page.goto('/words');
+  const search = page.getByRole('searchbox', { name: searchLabel });
+  const sets = page.getByRole('group', { name: 'Выбор наборов' });
+  const week = page.getByRole('region', { name: 'Дни недели', exact: true });
+  const weekButton = week.getByRole('button', { name: 'Дни недели', exact: true });
+  const direction = page.getByRole('radio', { name: directionLabels['ru-hy'], exact: true });
+  const size = page.getByRole('radio', { name: 'Все', exact: true });
+  await expect(page.getByRole('heading', { name: heading })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(search).toBeFocused();
+  await search.fill('   ');
+  await expect(sets).toBeVisible();
+
+  await weekButton.click();
+  await week.getByText('Посмотреть слова', { exact: true }).click();
+  await direction.check();
+  await size.check();
+  await search.fill('брат');
+  await expect(page.getByRole('search').getByText('եղբայր', { exact: true })).toBeVisible();
+  await expect(sets).toBeHidden();
+  await expect(direction).toBeHidden();
+  await search.press('Tab');
+  await expect(page.getByRole('button', { name: 'Очистить', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('');
+  await expect(weekButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(week.getByText('неделя; суббота', { exact: true })).toBeVisible();
+  await expect(direction).toBeChecked();
+  await expect(size).toBeChecked();
+
+  await search.fill('брат');
+  await page.getByRole('link', { name: 'Грамматика', exact: true }).click();
+  await page.getByRole('link', { name: 'Слова', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await expect(weekButton).toHaveAttribute('aria-pressed', 'true');
+  await search.fill('брат');
+  await page.reload();
+  await expect(search).toHaveValue('');
 });
 
 test('наборы раскрываются независимо от выбора, настройки и счётчик сохраняются до перезагрузки', async ({ page }) => {
@@ -279,6 +355,14 @@ for (const width of [390, 1280]) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/words');
+    const search = page.getByRole('searchbox', { name: searchLabel });
+    await expect(search).toBeInViewport();
+    await search.fill('тетя');
+    await expect(page.getByRole('search').getByRole('listitem').first()).toBeInViewport();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: testInfo.outputPath(`word-search-${width}.png`), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('button', { name: 'Очистить', exact: true }).click();
     await page.getByRole('region', { name: 'Дни недели', exact: true }).getByText('Посмотреть слова').click();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: testInfo.outputPath(`words-${width}.png`), fullPage: true });

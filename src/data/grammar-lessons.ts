@@ -1,4 +1,5 @@
 import { articleLessons } from './article-lessons.ts';
+import { dativeLesson } from './dative-lesson.ts';
 import { genitiveLesson } from './genitive-lesson.ts';
 import type { Lesson, SentenceLessonSource } from './types.ts';
 import { createSentenceLesson } from './sentence-exercises.ts';
@@ -697,4 +698,4 @@ const auxiliarySource: SentenceLessonSource = {
 grammarLessons.push(createSentenceLesson(auxiliarySource));
 
 // Новые темы следуют за существующими уроками.
-grammarLessons.push(...articleLessons, genitiveLesson);
+grammarLessons.push(...articleLessons, genitiveLesson, dativeLesson);
